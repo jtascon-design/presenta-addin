@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presenta · Add-in PowerPoint</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:       #1e1e1e;
+  --surface:  #2a2a2a;
+  --surface2: #323232;
+  --border:   #3e3e3e;
+  --border2:  #4a4a4a;
+  --text:     #ebebeb;
+  --text2:    #b8b8b8;
+  --text3:    #888888;
+  --hint:     #606060;
+  --accent:   #5b9bd5;
+  --accent2:  #4a8ac4;
+  --green:    #4e9a6a;
+  --green-bg: #1a2e20;
+  --green-bd: #3a6a4a;
+  --warn:     #c89030;
+  --warn-bg:  #1e1800;
+  --warn-bd:  #5a4010;
+  --white-btn:#e8e8e8;
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:13px;display:flex;flex-direction:column}
+
+/* ── Header ── */
+.header{padding:.75rem 1rem .625rem;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem}
+.logo{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--text);text-transform:uppercase}
+.header-actions{display:flex;gap:5px}
+.icon-btn{width:24px;height:24px;background:transparent;border:none;border-radius:4px;color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;transition:.15s}
+.icon-btn:hover{background:var(--surface2);color:var(--text)}
+.icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* Status indicator — el elemento signature */
+.status-bar{display:flex;align-items:center;gap:7px;padding:5px 8px;background:var(--bg);border-radius:5px;border:1px solid var(--border)}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0;transition:.3s}
+.status-dot.thinking{background:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+.status-dot.idle{background:var(--border2)}
+.status-text{font-size:10px;color:var(--text3);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:.3s}
+.status-text.active{color:var(--text2)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── Scroll body ── */
+.body{flex:1;overflow-y:auto;padding:.875rem 1rem;display:flex;flex-direction:column;gap:1.125rem}
+.body::-webkit-scrollbar{width:3px}
+.body::-webkit-scrollbar-track{background:transparent}
+.body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* Source selector */
+.src-label{font-size:10px;font-weight:600;letter-spacing:.8px;color:var(--text3);text-transform:uppercase;margin-bottom:.5rem}
+.src-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.src-btn{background:var(--surface);border:1.5px solid var(--border);border-radius:6px;padding:.5rem 4px .4rem;cursor:pointer;text-align:center;transition:.15s;display:flex;flex-direction:column;align-items:center;gap:3px}
+.src-btn:hover{border-color:var(--border2);background:var(--surface2)}
+.src-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.src-btn.active{border-color:var(--accent);background:#1a2a3a}
+.src-ico{font-size:16px;line-height:1}
+.src-name{font-size:9px;font-weight:600;color:var(--text3);white-space:nowrap}
+.src-btn.active .src-name{color:var(--accent)}
+
+/* File drop */
+.drop-zone{border:1.5px dashed var(--border);border-radius:6px;padding:.625rem;text-align:center;cursor:pointer;transition:.2s;display:none}
+.drop-zone.visible{display:block}
+.drop-zone:hover{border-color:var(--border2);background:var(--surface)}
+.drop-zone:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.drop-zone.has-file{border-color:var(--green-bd);border-style:solid;background:var(--green-bg)}
+.dz-text{font-size:11px;color:var(--text3)}
+.dz-text strong{color:var(--text2)}
+.drop-zone.has-file .dz-text{color:#5aaa7a}
+
+/* Divider */
+.div{height:1px;background:var(--border)}
+
+/* Fields */
+.field{display:flex;flex-direction:column;gap:4px}
+.fl{font-size:10px;font-weight:600;letter-spacing:.5px;color:var(--text3);text-transform:uppercase}
+.fi{background:transparent;border:none;border-bottom:1.5px solid var(--border);padding:5px 0;font-size:13px;color:var(--text);font-family:inherit;outline:none;transition:.2s;width:100%}
+.fi::placeholder{color:var(--hint)}
+.fi:focus{border-bottom-color:var(--accent)}
+.fi:focus::placeholder{color:var(--border2)}
+.fi:not(:placeholder-shown){border-bottom-color:var(--border2)}
+
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+
+/* Counter */
+.counter-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.625rem}
+.counter-block{display:flex;flex-direction:column;gap:4px}
+.counter{display:flex;align-items:center}
+.c-btn{width:24px;height:24px;background:var(--surface);border:1px solid var(--border);color:var(--text2);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;transition:.15s;flex-shrink:0}
+.c-btn:first-child{border-radius:3px 0 0 3px}
+.c-btn:last-child{border-radius:0 3px 3px 0}
+.c-btn:hover{border-color:var(--border2);color:var(--text);background:var(--surface2)}
+.c-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.c-val{flex:1;height:24px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg);text-align:center;font-size:12px;font-weight:600;color:var(--text);display:flex;align-items:center;justify-content:center}
+.lang-sel{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:3px 5px;color:var(--text);font-size:11px;font-family:inherit;cursor:pointer;outline:none;height:24px;width:100%}
+.lang-sel:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+.lang-sel option{background:var(--surface);color:var(--text)}
+
+/* Notes */
+.notes{background:var(--surface);border:1.5px solid var(--border);border-radius:6px;padding:.5rem .625rem;font-size:12px;color:var(--text);font-family:inherit;resize:none;outline:none;width:100%;line-height:1.6;transition:.2s}
+.notes::placeholder{color:var(--hint)}
+.notes:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+
+/* Toggles section */
+.toggle-group{background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.trow{display:flex;align-items:center;justify-content:space-between;padding:.45rem .75rem;border-bottom:1px solid var(--bg)}
+.trow:last-child{border-bottom:none}
+.tl{font-size:11px;color:var(--text2)}
+.sw{position:relative;width:28px;height:15px;flex-shrink:0}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw input:focus-visible+.track{outline:2px solid var(--accent);outline-offset:2px}
+.track{position:absolute;inset:0;background:var(--border);border-radius:8px;cursor:pointer;transition:.2s}
+.sw input:checked+.track{background:var(--green)}
+.thumb{position:absolute;top:1.5px;left:1.5px;width:12px;height:12px;background:#999;border-radius:50%;transition:.2s;pointer-events:none}
+.sw input:checked~.thumb{left:14.5px;background:#fff}
+
+/* Advanced toggle */
+.adv-trigger{display:flex;align-items:center;gap:6px;cursor:pointer;padding:0;background:transparent;border:none;font-family:inherit;color:var(--text3);font-size:11px;transition:.15s;width:100%;text-align:left}
+.adv-trigger:hover{color:var(--text2)}
+.adv-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+.adv-arrow{font-size:10px;transition:.2s;color:var(--border2)}
+.adv-arrow.open{transform:rotate(90deg)}
+.adv-body{display:none;margin-top:.75rem}
+.adv-body.open{display:flex;flex-direction:column;gap:.75rem}
+
+/* Template picker — compact */
+.tpl-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.tpl{border-radius:4px;overflow:hidden;cursor:pointer;border:2px solid transparent;aspect-ratio:16/9;transition:.15s;position:relative}
+.tpl:hover{transform:translateY(-1px)}
+.tpl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tpl.active{border-color:var(--white-btn)}
+.tpl svg{display:block;width:100%;height:100%}
+
+/* Library */
+.lib-row{display:flex;align-items:center;justify-content:space-between}
+.lib-info{font-size:10px;color:var(--text3)}
+.lib-info strong{color:var(--text2)}
+.lib-btn{font-size:10px;color:var(--accent);background:transparent;border:none;cursor:pointer;font-family:inherit;padding:0;transition:.15s}
+.lib-btn:hover{color:var(--white-btn)}
+.lib-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Plantilla activa */
+.pptx-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.5rem .75rem}
+.pptx-info{display:flex;flex-direction:column;gap:2px}
+.pptx-name{font-size:11px;font-weight:600;color:var(--text)}
+.pptx-meta{font-size:10px;color:var(--text3)}
+.pptx-actions{display:flex;gap:4px}
+.mini-btn{font-size:10px;color:var(--text3);background:transparent;border:1px solid var(--border);border-radius:3px;padding:2px 7px;cursor:pointer;font-family:inherit;transition:.15s;white-space:nowrap}
+.mini-btn:hover{border-color:var(--border2);color:var(--text2)}
+.mini-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* ── Footer — fixed ── */
+.footer{padding:.75rem 1rem;background:var(--surface);border-top:1px solid var(--border);flex-shrink:0;display:flex;flex-direction:column;gap:.5rem}
+.footer-meta{display:flex;align-items:center;justify-content:space-between}
+.fm-slides{font-size:10px;color:var(--text3)}
+.fm-slides strong{color:var(--text2)}
+.gen-btn{width:100%;padding:8px;background:var(--white-btn);color:#111;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s;display:flex;align-items:center;justify-content:center;gap:6px}
+.gen-btn:hover{background:#fff}
+.gen-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gen-btn:disabled{opacity:.4;cursor:not-allowed}
+.gen-btn .spinner{width:12px;height:12px;border:1.5px solid rgba(0,0,0,.2);border-top-color:#111;border-radius:50%;animation:spin .7s linear infinite;display:none;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Result view ── */
+.result-view{flex:1;display:none;flex-direction:column;overflow:hidden}
+.result-view.show{display:flex}
+.rv-header{padding:.75rem 1rem;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.rv-title{font-size:12px;font-weight:700;color:var(--text);margin-bottom:1px}
+.rv-meta{font-size:10px;color:var(--text3)}
+.rv-scroll{flex:1;overflow-y:auto;padding:.875rem 1rem;display:flex;flex-direction:column;gap:.75rem}
+.rv-scroll::-webkit-scrollbar{width:3px}
+.rv-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* Slide list */
+.slide-list{display:flex;flex-direction:column;gap:3px}
+.sl-item{display:flex;align-items:center;gap:8px;padding:.375rem .625rem;background:var(--surface);border:1px solid var(--border);border-radius:5px;cursor:pointer;transition:.15s}
+.sl-item:hover{border-color:var(--border2)}
+.sl-item:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sl-item.warn{border-color:var(--warn-bd);background:var(--warn-bg)}
+.sl-thumb{width:36px;height:20px;border-radius:3px;overflow:hidden;flex-shrink:0;border:1px solid var(--border)}
+.sl-thumb svg{display:block;width:100%;height:100%}
+.sl-info{flex:1;min-width:0}
+.sl-mod{font-size:10px;font-weight:600;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-title{font-size:10px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-n{font-size:9px;color:var(--hint);flex-shrink:0;width:14px;text-align:right}
+.sl-warn{font-size:9px;color:var(--warn);flex-shrink:0}
+
+/* Warn panel */
+.warn-box{background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:6px;padding:.625rem .75rem}
+.wb-title{font-size:10px;font-weight:600;color:var(--warn);margin-bottom:.375rem}
+.wb-item{display:flex;align-items:center;justify-content:space-between;font-size:10px;color:#906020;padding:3px 0;border-bottom:1px solid #2e2000}
+.wb-item:last-child{border-bottom:none}
+.wb-fix{color:var(--warn);background:transparent;border:none;font-family:inherit;font-size:10px;cursor:pointer;text-decoration:underline;transition:.15s}
+.wb-fix:hover{color:#f0c060}
+.wb-fix:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* Adjust */
+.adjust-box{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.625rem .75rem}
+.ab-label{font-size:10px;color:var(--text3);letter-spacing:.5px;text-transform:uppercase;margin-bottom:.375rem}
+.ab-input{width:100%;background:transparent;border:none;outline:none;font-size:12px;color:var(--text);font-family:inherit;resize:none;line-height:1.6;min-height:32px}
+.ab-input::placeholder{color:var(--hint)}
+.ab-footer{display:flex;justify-content:flex-end;margin-top:.375rem}
+.ab-send{background:var(--surface2);border:none;border-radius:3px;padding:3px 10px;font-size:10px;color:var(--text3);cursor:pointer;font-family:inherit;transition:.15s}
+.ab-send:hover{background:var(--border);color:var(--text)}
+.ab-send:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* Result footer */
+.rv-footer{padding:.75rem 1rem;background:var(--surface);border-top:1px solid var(--border);flex-shrink:0;display:flex;flex-direction:column;gap:.5rem}
+.rv-dl{width:100%;padding:8px;background:var(--white-btn);color:#111;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s}
+.rv-dl:hover{background:#fff}
+.rv-dl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rv-new{width:100%;padding:6px;background:transparent;border:1px solid var(--border);color:var(--text3);border-radius:5px;font-size:11px;cursor:pointer;font-family:inherit;transition:.15s}
+.rv-new:hover{border-color:var(--border2);color:var(--text2)}
+.rv-new:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Progress overlay */
+.prog-overlay{position:fixed;inset:0;background:rgba(20,20,20,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.125rem;z-index:100;padding:1.5rem}
+.prog-overlay.show{display:flex}
+.prog-title{font-size:14px;font-weight:600;color:var(--text);text-align:center}
+.prog-step{font-size:11px;color:var(--text3);text-align:center;min-height:16px;transition:.3s}
+.prog-bar-wrap{width:100%;height:2px;background:var(--border);border-radius:1px;overflow:hidden}
+.prog-bar{height:100%;background:var(--white-btn);border-radius:1px;width:0%;transition:.5s}
+.prog-pct{font-size:10px;color:var(--hint)}
+
+/* Section label */
+.sec-label{font-size:10px;font-weight:600;letter-spacing:.8px;color:var(--text3);text-transform:uppercase}
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<div class="header">
+  <div class="header-top">
+    <span class="logo">Presenta</span>
+    <div class="header-actions">
+      <button class="icon-btn" title="Historial" aria-label="Historial">⏱</button>
+      <button class="icon-btn" title="Ajustes" aria-label="Ajustes">⚙</button>
+    </div>
+  </div>
+  <div class="status-bar" role="status" aria-live="polite">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-text" id="statusText">48 slides detectadas en maestro_v3.pptx</span>
+  </div>
+</div>
+
+<!-- ══ MAIN BODY ══ -->
+<div class="body" id="mainBody">
+
+  <!-- Fuente de contenido -->
+  <div>
+    <div class="src-label">Contenido</div>
+    <div class="src-grid" role="radiogroup" aria-label="Fuente de contenido">
+      <button class="src-btn active" onclick="setSrc(this,'auto')" role="radio" aria-checked="true">
+        <span class="src-ico">✨</span>
+        <span class="src-name">Claude</span>
+      </button>
+      <button class="src-btn" onclick="setSrc(this,'doc')" role="radio" aria-checked="false">
+        <span class="src-ico">📄</span>
+        <span class="src-name">Doc</span>
+      </button>
+      <button class="src-btn" onclick="setSrc(this,'data')" role="radio" aria-checked="false">
+        <span class="src-ico">📊</span>
+        <span class="src-name">Datos</span>
+      </button>
+      <button class="src-btn" onclick="setSrc(this,'img')" role="radio" aria-checked="false">
+        <span class="src-ico">🖼️</span>
+        <span class="src-name">Imgs</span>
+      </button>
+    </div>
+    <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Arrastra o selecciona un archivo" onclick="toggleFile()">
+      <p class="dz-text" id="dzText"><strong>Arrastra</strong> o haz clic para seleccionar</p>
+    </div>
+  </div>
+
+  <div class="div"></div>
+
+  <!-- Briefing -->
+  <div class="field">
+    <label class="fl" for="titulo">Título</label>
+    <input class="fi" id="titulo" placeholder="ej. Estrategia digital 2026">
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label class="fl" for="cliente">Cliente</label>
+      <input class="fi" id="cliente" placeholder="ej. BBVA">
+    </div>
+    <div class="field">
+      <label class="fl" for="audiencia">Audiencia</label>
+      <input class="fi" id="audiencia" placeholder="ej. CISOs">
+    </div>
+  </div>
+  <div class="field">
+    <label class="fl" for="objetivo">Objetivo</label>
+    <input class="fi" id="objetivo" placeholder="ej. Propuesta comercial">
+  </div>
+
+  <div class="counter-row">
+    <div class="counter-block">
+      <label class="fl" id="lbl-s">Slides</label>
+      <div class="counter" role="group" aria-labelledby="lbl-s">
+        <button class="c-btn" onclick="adj('s',-1)" aria-label="Reducir">−</button>
+        <div class="c-val" id="nS" aria-live="polite">12</div>
+        <button class="c-btn" onclick="adj('s',1)" aria-label="Aumentar">+</button>
+      </div>
+    </div>
+    <div class="counter-block">
+      <label class="fl" id="lbl-sec">Secc.</label>
+      <div class="counter" role="group" aria-labelledby="lbl-sec">
+        <button class="c-btn" onclick="adj('sec',-1)" aria-label="Reducir">−</button>
+        <div class="c-val" id="nSec" aria-live="polite">4</div>
+        <button class="c-btn" onclick="adj('sec',1)" aria-label="Aumentar">+</button>
+      </div>
+    </div>
+    <div class="counter-block">
+      <label class="fl" for="idioma">Idioma</label>
+      <select class="lang-sel" id="idioma">
+        <option>ESP</option>
+        <option>ENG</option>
+        <option>PT</option>
+        <option>FR</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="div"></div>
+
+  <!-- Notas -->
+  <div class="field">
+    <label class="fl" for="notas">Temática e instrucciones</label>
+    <textarea class="notes" id="notas" rows="2" placeholder="De qué va, tono, instrucciones específicas…"></textarea>
+  </div>
+
+  <div class="div"></div>
+
+  <!-- Estructura -->
+  <div class="sec-label">Estructura</div>
+  <div class="toggle-group">
+    <div class="trow">
+      <label class="tl" for="sw-idx">Índice de secciones</label>
+      <label class="sw"><input type="checkbox" id="sw-idx" checked><div class="track"></div><div class="thumb"></div></label>
+    </div>
+    <div class="trow">
+      <label class="tl" for="sw-port">Portadillas</label>
+      <label class="sw"><input type="checkbox" id="sw-port" checked><div class="track"></div><div class="thumb"></div></label>
+    </div>
+    <div class="trow">
+      <label class="tl" for="sw-sub">Subportadillas</label>
+      <label class="sw"><input type="checkbox" id="sw-sub"><div class="track"></div><div class="thumb"></div></label>
+    </div>
+    <div class="trow">
+      <label class="tl" for="sw-cierre">Slide de cierre</label>
+      <label class="sw"><input type="checkbox" id="sw-cierre" checked><div class="track"></div><div class="thumb"></div></label>
+    </div>
+  </div>
+
+  <div class="div"></div>
+
+  <!-- Opciones avanzadas -->
+  <button class="adv-trigger" id="advTrigger" onclick="toggleAdv()" aria-expanded="false" aria-controls="advBody">
+    <span class="adv-arrow" id="advArrow">›</span>
+    Opciones avanzadas
+  </button>
+  <div class="adv-body" id="advBody">
+
+    <div>
+      <div class="sec-label" style="margin-bottom:.5rem">Plantilla</div>
+      <div class="pptx-row">
+        <div class="pptx-info">
+          <span class="pptx-name">maestro_v3.pptx</span>
+          <span class="pptx-meta">48 slides · analizada hace 2 días</span>
+        </div>
+        <div class="pptx-actions">
+          <button class="mini-btn">Cambiar</button>
+          <button class="mini-btn">Reanalizar</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-label" style="margin-bottom:.5rem">Portada</div>
+      <div class="tpl-grid" role="radiogroup" aria-label="Seleccionar portada">
+        <div class="tpl active" onclick="setTpl(this)" role="radio" aria-checked="true" tabindex="0" title="Oscura">
+          <svg viewBox="0 0 48 27" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="27" fill="#1a2a4a"/><rect width="48" height="27" fill="#1A47CC" opacity=".7"/><rect x="3" y="17" width="20" height="3" rx=".5" fill="#fff" opacity=".9"/><rect x="3" y="22" width="13" height="1.5" rx=".5" fill="#fff" opacity=".5"/></svg>
+        </div>
+        <div class="tpl" onclick="setTpl(this)" role="radio" aria-checked="false" tabindex="0" title="Clara">
+          <svg viewBox="0 0 48 27" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="27" fill="#f0f4f8"/><rect x="3" y="17" width="20" height="3" rx=".5" fill="#1A47CC" opacity=".9"/><rect x="3" y="22" width="13" height="1.5" rx=".5" fill="#1A47CC" opacity=".4"/><rect x="32" y="0" width="16" height="27" fill="#D6E4F7" opacity=".7"/></svg>
+        </div>
+        <div class="tpl" onclick="setTpl(this)" role="radio" aria-checked="false" tabindex="0" title="Split">
+          <svg viewBox="0 0 48 27" xmlns="http://www.w3.org/2000/svg"><rect width="24" height="27" fill="#1A47CC"/><rect x="24" width="24" height="27" fill="#1a3a5c"/><rect x="3" y="17" width="16" height="3" rx=".5" fill="#fff" opacity=".9"/><rect x="3" y="22" width="10" height="1.5" rx=".5" fill="#fff" opacity=".4"/></svg>
+        </div>
+        <div class="tpl" onclick="setTpl(this)" role="radio" aria-checked="false" tabindex="0" title="Azul">
+          <svg viewBox="0 0 48 27" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="27" fill="#1A47CC"/><rect x="3" y="17" width="20" height="3" rx=".5" fill="#fff" opacity=".9"/><rect x="3" y="22" width="13" height="1.5" rx=".5" fill="#D6E4F7" opacity=".7"/><ellipse cx="38" cy="13" rx="12" ry="14" fill="none" stroke="#fff" stroke-width=".5" opacity=".15"/></svg>
+        </div>
+        <div class="tpl" onclick="setTpl(this)" role="radio" aria-checked="false" tabindex="0" title="Suave">
+          <svg viewBox="0 0 48 27" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="27" fill="#f8f9fa"/><rect x="0" y="0" width="48" height="7" fill="#D6E4F7"/><rect x="3" y="14" width="20" height="3" rx=".5" fill="#1A47CC" opacity=".9"/><rect x="3" y="20" width="13" height="1.5" rx=".5" fill="#1A47CC" opacity=".4"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-label" style="margin-bottom:.5rem">Biblioteca de imágenes</div>
+      <div class="lib-row">
+        <span class="lib-info"><strong>847</strong> imágenes indexadas</span>
+        <button class="lib-btn">Buscar ›</button>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ══ FOOTER ══ -->
+<div class="footer">
+  <div class="footer-meta">
+    <span class="fm-slides" aria-live="polite"><strong id="fSlides">12</strong> slides · <strong id="fSec">4</strong> secciones</span>
+    <span class="fm-slides">maestro_v3.pptx</span>
+  </div>
+  <button class="gen-btn" id="genBtn" onclick="simulate()">
+    <span id="genSpinner" class="spinner" aria-hidden="true"></span>
+    <span id="genLabel">⚡ Generar presentación</span>
+  </button>
+</div>
+
+<!-- ══ RESULT VIEW ══ -->
+<div class="result-view" id="resultView">
+  <div class="rv-header">
+    <div class="rv-title">BancoSantander_2026.pptx</div>
+    <div class="rv-meta">14 slides · 4 secciones · 3.1 MB</div>
+  </div>
+  <div class="rv-scroll">
+
+    <div class="slide-list" id="slideList" role="list"></div>
+
+    <div class="warn-box" role="alert">
+      <div class="wb-title">⚠ 2 avisos</div>
+      <div class="wb-item">Slide 07 · sin imagen <button class="wb-fix">Asignar</button></div>
+      <div class="wb-item">Slide 11 · texto largo <button class="wb-fix">Ajustar</button></div>
+    </div>
+
+    <div class="adjust-box">
+      <div class="ab-label" id="ab-lbl">Ajustar</div>
+      <textarea class="ab-input" aria-labelledby="ab-lbl" placeholder="Cambia la slide 7 por timeline, acorta la 11…" rows="2"></textarea>
+      <div class="ab-footer">
+        <button class="ab-send">Aplicar →</button>
+      </div>
+    </div>
+
+  </div>
+  <div class="rv-footer">
+    <button class="rv-dl">↓ Guardar en PowerPoint</button>
+    <button class="rv-new" onclick="reset()">↺ Nueva presentación</button>
+  </div>
+</div>
+
+<!-- ══ PROGRESS OVERLAY ══ -->
+<div class="prog-overlay" id="progOverlay" role="dialog" aria-modal="true" aria-label="Generando presentación" aria-live="polite">
+  <div class="prog-title">Generando presentación</div>
+  <div class="prog-step" id="progStep">Leyendo slides del archivo…</div>
+  <div class="prog-bar-wrap"><div class="prog-bar" id="progBar"></div></div>
+  <div class="prog-pct" id="progPct">0%</div>
+</div>
+
+<script>
+var nS=12,nSec=4;
+var srcActive='auto';
+
+/* Source selector */
+function setSrc(el,mode){
+  document.querySelectorAll('.src-btn').forEach(function(b){
+    b.classList.remove('active');
+    b.setAttribute('aria-checked','false');
+  });
+  el.classList.add('active');
+  el.setAttribute('aria-checked','true');
+  srcActive=mode;
+  var dz=document.getElementById('dropZone');
+  dz.classList.toggle('visible', mode!=='auto');
+}
+
+/* File drop simulation */
+function toggleFile(){
+  var dz=document.getElementById('dropZone');
+  var txt=document.getElementById('dzText');
+  var hasFile=dz.classList.toggle('has-file');
+  txt.innerHTML=hasFile
+    ? '<strong>informe_q1.pdf</strong> · listo'
+    : '<strong>Arrastra</strong> o haz clic para seleccionar';
+}
+
+/* Counters */
+function adj(t,d){
+  if(t==='s'){
+    nS=Math.min(60,Math.max(1,nS+d));
+    document.getElementById('nS').textContent=nS;
+    document.getElementById('fSlides').textContent=nS;
+  } else {
+    nSec=Math.min(12,Math.max(0,nSec+d));
+    document.getElementById('nSec').textContent=nSec;
+    document.getElementById('fSec').textContent=nSec;
+  }
+}
+
+/* Advanced */
+function toggleAdv(){
+  var b=document.getElementById('advBody');
+  var a=document.getElementById('advArrow');
+  var t=document.getElementById('advTrigger');
+  var open=b.classList.toggle('open');
+  a.classList.toggle('open',open);
+  t.setAttribute('aria-expanded',open?'true':'false');
+}
+
+/* Template */
+function setTpl(el){
+  document.querySelectorAll('.tpl').forEach(function(t){
+    t.classList.remove('active');
+    t.setAttribute('aria-checked','false');
+  });
+  el.classList.add('active');
+  el.setAttribute('aria-checked','true');
+}
+
+/* Slide SVG */
+function slideSvg(bg){
+  var dk=bg==='#1a2a4a'||bg==='#1A47CC';
+  var tc=dk?'rgba(255,255,255,.75)':'rgba(255,255,255,.4)';
+  var bc=dk?'rgba(255,255,255,.18)':'rgba(255,255,255,.12)';
+  return'<svg viewBox="0 0 48 27" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="27" fill="'+bg+'"/><rect x="3" y="4" width="18" height="2" rx=".5" fill="'+tc+'"/><rect x="3" y="9" width="22" height="1.5" rx=".5" fill="'+bc+'"/><rect x="3" y="12" width="18" height="1.5" rx=".5" fill="'+bc+'"/><rect x="3" y="15" width="20" height="1.5" rx=".5" fill="'+bc+'"/></svg>';
+}
+
+var slides=[
+  {n:'01',mod:'PORTADA-C2',title:'Portada principal',bg:'#1a2a4a'},
+  {n:'02',mod:'INDICE-A1',title:'Índice de secciones',bg:'#1A47CC'},
+  {n:'03',mod:'PORTADILLA-A1',title:'01 · Contexto y amenazas',bg:'#1A47CC'},
+  {n:'04',mod:'DATO-S1',title:'Cifras clave del sector',bg:'#1a2a4a'},
+  {n:'05',mod:'CONTENIDO-F2',title:'Principales vectores de ataque',bg:'#2a2a2a'},
+  {n:'06',mod:'PORTADILLA-A1',title:'02 · Solución SOC',bg:'#1A47CC'},
+  {n:'07',mod:'CONTENIDO-G1',title:'Arquitectura del servicio',bg:'#2a2a2a',warn:'Sin imagen'},
+  {n:'08',mod:'BARRA-N4-HZ',title:'Timeline de despliegue',bg:'#1A47CC'},
+  {n:'09',mod:'CONTENIDO-H3',title:'Capacidades y coberturas',bg:'#2a2a2a'},
+  {n:'10',mod:'PORTADILLA-A1',title:'03 · Por qué S2GRUPO',bg:'#1A47CC'},
+  {n:'11',mod:'DATO-T1',title:'Cifras de experiencia',bg:'#2a2a2a',warn:'Texto largo'},
+  {n:'12',mod:'CONTENIDO-F4',title:'Equipo especialista',bg:'#2a2a2a'},
+  {n:'13',mod:'PORTADILLA-A1',title:'04 · Propuesta económica',bg:'#1A47CC'},
+  {n:'14',mod:'CIERRE-CC1',title:'Slide de cierre',bg:'#1a2a4a'},
+];
+
+function buildSlideList(){
+  var list=document.getElementById('slideList');
+  list.innerHTML='';
+  slides.forEach(function(s){
+    var item=document.createElement('div');
+    item.className='sl-item'+(s.warn?' warn':'');
+    item.setAttribute('role','listitem');
+    item.setAttribute('tabindex','0');
+    item.innerHTML=
+      '<div class="sl-thumb">'+slideSvg(s.bg)+'</div>'+
+      '<div class="sl-info">'+
+        '<div class="sl-mod">'+s.mod+'</div>'+
+        '<div class="sl-title">'+s.title+'</div>'+
+      '</div>'+
+      '<span class="sl-n">'+s.n+'</span>'+
+      (s.warn?'<span class="sl-warn" aria-label="Aviso: '+s.warn+'">⚠</span>':'');
+    list.appendChild(item);
+  });
+}
+
+/* Status indicator animations */
+var statusMessages=[
+  {dot:'idle',text:'48 slides detectadas en maestro_v3.pptx'},
+  {dot:'thinking',text:'Analizando estructura del archivo…'},
+  {dot:'thinking',text:'Identificando modelos disponibles…'},
+  {dot:'',text:'Listo para generar'},
+];
+function cycleStatus(){
+  var i=0;
+  setInterval(function(){
+    var m=statusMessages[i%statusMessages.length];
+    var dot=document.getElementById('statusDot');
+    var txt=document.getElementById('statusText');
+    dot.className='status-dot'+(m.dot?' '+m.dot:'');
+    txt.className='status-text'+(m.dot?' active':'');
+    txt.textContent=m.text;
+    i++;
+  },2800);
+}
+
+/* Progress steps */
+var steps=[
+  {t:300, pct:8,  txt:'Leyendo slides del archivo abierto…'},
+  {t:900, pct:22, txt:'Identificando 48 modelos disponibles…'},
+  {t:1500,pct:38, txt:'Planificando estructura de 14 slides…'},
+  {t:2300,pct:55, txt:'Generando contenido con Claude…'},
+  {t:3700,pct:70, txt:'Seleccionando imágenes de biblioteca…'},
+  {t:4500,pct:84, txt:'Construyendo slides en PowerPoint…'},
+  {t:5600,pct:95, txt:'Aplicando formato y tipografía…'},
+  {t:6300,pct:100,txt:'Presentación lista.'},
+];
+
+function simulate(){
+  var btn=document.getElementById('genBtn');
+  var lbl=document.getElementById('genLabel');
+  var spinner=document.getElementById('genSpinner');
+  var ov=document.getElementById('progOverlay');
+  var bar=document.getElementById('progBar');
+  var stepEl=document.getElementById('progStep');
+  var pctEl=document.getElementById('progPct');
+  var dot=document.getElementById('statusDot');
+  var txt=document.getElementById('statusText');
+
+  btn.disabled=true;
+  spinner.style.display='block';
+  lbl.textContent='Generando…';
+  dot.className='status-dot thinking';
+  txt.className='status-text active';
+  ov.classList.add('show');
+  bar.style.width='0%';
+
+  steps.forEach(function(s){
+    setTimeout(function(){
+      bar.style.width=s.pct+'%';
+      stepEl.textContent=s.txt;
+      pctEl.textContent=s.pct+'%';
+      txt.textContent=s.txt;
+    },s.t);
+  });
+
+  setTimeout(function(){
+    ov.classList.remove('show');
+    btn.disabled=false;
+    spinner.style.display='none';
+    lbl.textContent='⚡ Generar presentación';
+    dot.className='status-dot';
+    txt.className='status-text';
+    txt.textContent='Presentación lista · 14 slides generadas';
+    document.getElementById('mainBody').style.display='none';
+    document.querySelector('.footer').style.display='none';
+    document.getElementById('resultView').classList.add('show');
+    buildSlideList();
+  },6800);
+}
+
+function reset(){
+  document.getElementById('mainBody').style.display='flex';
+  document.querySelector('.footer').style.display='flex';
+  document.getElementById('resultView').classList.remove('show');
+  var dot=document.getElementById('statusDot');
+  var txt=document.getElementById('statusText');
+  dot.className='status-dot';
+  txt.className='status-text';
+  txt.textContent='48 slides detectadas en maestro_v3.pptx';
+}
+
+cycleStatus();
+</script>
+</body>
+</html>
