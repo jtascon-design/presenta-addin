@@ -20,7 +20,7 @@
   <SupportUrl DefaultValue="https://localhost:3000"/>
 
   <AppDomains>
-    <AppDomain>https://localhost:3000</AppDomain>
+   <AppDomain>https://jtascon-design.github.io</AppDomain>
   </AppDomains>
 
   <Hosts>
@@ -29,7 +29,7 @@
 
   <DefaultSettings>
     <!-- URL del panel. Apunta al servidor local con HTTPS. -->
-    <SourceLocation DefaultValue="https://localhost:3000/panel_addin_powerpoint.html"/>
+   <SourceLocation DefaultValue="https://jtascon-design.github.io/presenta-addin/panel_addin_powerpoint.html"/>
   </DefaultSettings>
 
   <!-- Permisos necesarios para leer y escribir en la presentación -->
